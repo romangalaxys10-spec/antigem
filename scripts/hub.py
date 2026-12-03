@@ -2326,9 +2326,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _ui(self, path: str):
+        import mimetypes
+
+        root = Path(__file__).resolve().parent / "ui"
+        rel = path[len("/ui") :].lstrip("/") if path.startswith("/ui") else "index.html"
+        if rel in ("", "/"):
+            rel = "index.html"
+        target = (root / rel).resolve()
+        if not str(target).startswith(str(root.resolve())) or not target.is_file():
+            self._json(404, {"error": "not found"})
+            return
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         try:
+            if path == "/" or path == "/ui" or path.startswith("/ui/"):
+                return self._ui(path)
             if path in ("/api/health", "/"):
                 self._json(200, {"ok": True, "service": "agent-hub", "port": HTTP_PORT})
             elif path == "/api/chats":
