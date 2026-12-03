@@ -2,7 +2,9 @@ package agentshub
 
 import (
 	"bufio"
+	"crypto/sha1"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"

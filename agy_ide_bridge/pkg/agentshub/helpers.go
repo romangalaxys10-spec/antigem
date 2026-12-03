@@ -1,6 +1,9 @@
 package agentshub
 
 import (
+	"bufio"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -267,4 +270,82 @@ func readBodyJSON(r *http.Request, into interface{}) error {
 func sha1Hex(s string) string {
 	sum := sha1.Sum([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// claudeContentText extracts the visible text of a Claude message content
+// (a plain string, or an array of text blocks).
+func claudeContentText(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) == nil {
+		var out []string
+		for _, p := range parts {
+			if p.Type == "text" && strings.TrimSpace(p.Text) != "" {
+				out = append(out, strings.TrimSpace(p.Text))
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	return ""
+}
+
+// claudeHead returns a title and preview from a Claude transcript.
+func claudeHead(path string) (string, string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64<<10), 4<<20)
+	title, preview := "", ""
+	for sc.Scan() {
+		var rec struct {
+			Type    string          `json:"type"`
+			Summary string          `json:"summary"`
+			Message struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(sc.Bytes(), &rec) != nil {
+			continue
+		}
+		if rec.Type == "summary" && rec.Summary != "" {
+			title = rec.Summary
+			continue
+		}
+		if rec.Type == "user" && preview == "" {
+			preview = cleanUserText(claudeContentText(rec.Message.Content))
+		}
+		if title != "" && preview != "" {
+			break
+		}
+	}
+	if title == "" {
+		title = firstLine(preview)
+	}
+	if len(preview) > 160 {
+		preview = preview[:160] + "…"
+	}
+	return firstLine(title), firstLine(preview)
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		s = strings.TrimSpace(s[:i])
+	}
+	if len(s) > 100 {
+		s = s[:100] + "…"
+	}
+	return s
 }

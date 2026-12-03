@@ -348,7 +348,7 @@ func (m *Manager) writeOpenCodeProvider(p Provider) {
 	_ = writeJSONFile(m.ocProvidersPath(), list)
 	// the OpenCode manager rewrites its config when these files change, on its next Ensure;
 	// nudge a running server if the CLI is there
-	_ = m.ocExec("api", "post", "/api/location/reload")
+	_, _ = m.ocExec("api", "post", "/api/location/reload")
 }
 
 func (m *Manager) deleteOpenCodeProvider(id string) bool {

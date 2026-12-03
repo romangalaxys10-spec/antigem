@@ -3,6 +3,7 @@ package agentshub
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 )
 
@@ -94,7 +95,12 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			httpJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"error": "method not allowed"})
 			return
 		}
-		httpJSON(w, http.StatusOK, m.DeleteProvider(id))
+		res, err := m.DeleteProvider(id)
+		if err != nil {
+			httpJSON(w, http.StatusBadRequest, map[string]interface{}{"error": err.Error()})
+			return
+		}
+		httpJSON(w, http.StatusOK, res)
 	case path == "/mcp":
 		m.serveMCP(w, r)
 	default:
@@ -147,7 +153,12 @@ func (m *Manager) serveChat(w http.ResponseWriter, r *http.Request, rest string)
 			Title string `json:"title"`
 		}
 		_ = readBodyJSON(r, &body)
-		httpJSON(w, http.StatusOK, m.ImportToOpenCode(agent, id, body.Title))
+		res, err := m.ImportToOpenCode(agent, id, body.Title)
+		if err != nil {
+			httpJSON(w, http.StatusBadRequest, map[string]interface{}{"error": err.Error()})
+			return
+		}
+		httpJSON(w, http.StatusOK, res)
 	default:
 		httpJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"error": "method not allowed"})
 	}
