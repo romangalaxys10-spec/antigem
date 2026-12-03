@@ -1814,6 +1814,9 @@ def collect_all_providers() -> dict:
     return merged
 
 
+# keep stable defaults even when a live model list is alphabetical
+PINNED_DEFAULTS = {"zai-coding-plan": "glm-5.3-flashx-legal"}
+
 SYNC_LOCK = threading.Lock()
 _last_write_hash: dict[str, str] = {}
 
@@ -1860,6 +1863,10 @@ def sync_providers(reason: str = "manual") -> dict:
             # don't lose a stored key if the config no longer has it
             if not p.get("apiKey") and old.get("apiKey"):
                 p["apiKey"] = old["apiKey"]
+            if pid in PINNED_DEFAULTS and any(
+                m["id"] == PINNED_DEFAULTS[pid] for m in p.get("models") or []
+            ):
+                p["defaultModel"] = PINNED_DEFAULTS[pid]
             if p != old:
                 changed.append(pid)
                 existing[pid] = p
